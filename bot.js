@@ -1,7 +1,7 @@
 /* Bot de chat IA pour Twitch — EventSub WebSocket + Helix + Groq/Claude, 100 % navigateur */
 (() => {
 "use strict";
-const APP_VERSION = "9";
+const APP_VERSION = "10";
 
 /* ======================== utilitaires ======================== */
 const CFG = window.APP_CONFIG || {};
@@ -49,7 +49,7 @@ const PERSOS = [
   ["hype", "Chauffeur de salle", "Tu es un chauffeur de salle enthousiaste : tu mets l'ambiance, tu encourages le streamer et le chat, énergie positive."],
   ["custom", "Personnalisée", ""]
 ];
-const FIELDS = ["channel", "trigMention", "trigReply", "trigCmd", "cmd", "names", "access", "botName", "persoCustom", "len", "info", "cdUser", "cdGlobal", "perMin", "ignore", "testMode", "thxRaid", "raidLink", "thxFollow", "followCd", "thxSub", "thxGift", "thxBits", "bitsMin", "forumRss", "forumKnow", "forumAnnounce", "forumCd"];
+const FIELDS = ["channel", "trigMention", "trigReply", "trigCmd", "cmd", "names", "access", "botName", "persoCustom", "len", "info", "cdUser", "cdGlobal", "perMin", "ignore", "testMode", "thxRaid", "raidLink", "thxFollow", "followCd", "thxSub", "thxGift", "thxBits", "bitsMin", "forumRss", "forumKnow", "forumAnnounce", "forumCd", "gameFaction", "gameDestin", "rpFactions"];
 const saved = store.get("tb-settings", {});
 FIELDS.forEach(id => {
   const el = $(id);
@@ -527,8 +527,48 @@ function allowed(ev) {
 }
 function nameWords() { return $("names").value.split(",").map(s => s.trim().toLowerCase()).filter(s => s.length >= 2); }
 function ignored(login) { return $("ignore").value.split(",").map(s => s.trim().toLowerCase().replace(/^@/, "")).filter(Boolean).includes(login); }
+/* jeux de rôle : !faction et !destin */
+function rpFactions() {
+  return $("rpFactions").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const i = l.indexOf(":"); return i > 0 ? { name: l.slice(0, i).trim(), desc: l.slice(i + 1).trim() } : { name: l, desc: "" };
+  }).slice(0, 20);
+}
+function forumLink() { try { const u = new URL($("forumRss").value.trim()); return u.protocol === "https:" ? u.origin + "/" : ""; } catch (e) { return ""; } }
+function gameOf(text) {
+  const low = text.trim().toLowerCase().split(/\s+/)[0];
+  if (low === "!faction" && $("gameFaction").checked && rpFactions().length) return "faction";
+  if (low === "!destin" && $("gameDestin").checked) return "destin";
+  return null;
+}
+function factionFor(login) {
+  const f = rpFactions(); let h = 2166136261;
+  for (const c of String(login).toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); }
+  return f[(h >>> 0) % f.length];
+}
+function gamePrompt(it) {
+  const facs = rpFactions();
+  if (it.game === "faction") {
+    const f = factionFor(it.login);
+    return `${it.name} vient de taper !faction pour connaître sa faction. Le sort a parlé : sa faction est « ${f.name} »${f.desc ? ` (${f.desc})` : ""}. ` +
+      "Révèle-la-lui en une ou deux phrases mystérieuses et théâtrales, dans ta personnalité, et donne-lui envie de la rejoindre. Ne mets pas de lien, il est ajouté automatiquement.\n\nTon message (le texte seul) :";
+  }
+  return `${it.name} vient de taper !destin. Invente-lui un personnage de l'univers du forum : un nom, ` +
+    (facs.length ? `une faction parmi ${facs.map(f => f.name).join(", ")}, ` : "") +
+    "un pouvoir et le prix qu'il lui coûte, en deux phrases vivantes. Termine en l'invitant à lui donner vie sur le forum. Ne mets pas de lien, il est ajouté automatiquement.\n\nTon message (le texte seul) :";
+}
+function gameFallback(it) {
+  if (it.game === "faction") { const f = factionFor(it.login); return `🎨 Les toiles ont parlé : ta faction est ${f.name}${f.desc ? ", " + f.desc : ""}.`; }
+  return "🎨 Ton destin s'écrit encore… Viens le peindre toi-même sur le forum !";
+}
+function finishGame(text) {
+  const link = forumLink();
+  return link && !text.includes(link) ? text.slice(0, 495 - link.length).trim() + " → " + link : text.slice(0, 500);
+}
+
 function triggerOf(ev) {
   const text = (ev.message && ev.message.text || "").trim(), low = text.toLowerCase();
+  const game = gameOf(text);
+  if (game) return { kind: game, q: text, game };
   const cmd = $("cmd").value.trim().toLowerCase();
   if ($("trigCmd").checked && cmd && (low === cmd || low.startsWith(cmd + " "))) return { kind: "commande", q: text.slice(cmd.length).trim() };
   if (text.startsWith("!")) return null;
@@ -553,7 +593,7 @@ function onChat(ev) {
   minuteLog = minuteLog.filter(t => now - t < 60000);
   if (minuteLog.length >= num("perMin", 8, 1, 30)) { log("sys", "", "Limite de réponses par minute atteinte, message ignoré."); return; }
   userLast.set(login, now); minuteLog.push(now);
-  enqueue({ name, login, text: trig.q || text, msgId: ev.message_id, kind: trig.kind, live: true });
+  enqueue({ name, login, text: trig.q || text, msgId: ev.message_id, kind: trig.kind, game: trig.game, live: true });
 }
 function enqueue(item, priority) {
   // les remerciements passent avant les questions du chat, et ne sont jamais abandonnés
@@ -598,6 +638,7 @@ function buildSystem() {
   ].filter(Boolean).join("\n");
 }
 function buildUser(it) {
+  if (it.game) return gamePrompt(it);
   if (it.event) {
     const names = it.event.names || (it.event.name ? [it.event.name] : []);
     return `Événement sur la chaîne : ${eventDesc(it.event)}\n` +
@@ -618,11 +659,11 @@ function cleanReply(t, maxC) {
   return s.slice(0, 500);
 }
 async function answer(it) {
-  if (!aiKey() && !it.event) { log("ferr", "", "Aucune clé d'IA : ajoute-la dans « Réglages IA »."); return; }
+  if (!aiKey() && !it.event && !it.game) { log("ferr", "", "Aucune clé d'IA : ajoute-la dans « Réglages IA »."); return; }
   const wait = Math.max(pausedUntil, lastReply + num("cdGlobal", 4, 0, 120) * 1000) - Date.now();
   if (wait > 0) await sleep(wait);
   if (it.live && !running) return;
-  const maxC = num("len", 250, 100, 450);
+  const maxC = it.game === "destin" ? 420 : num("len", 250, 100, 450);
   let reply;
   try {
     if (!aiKey()) throw new Error("Pas de clé d'IA : remerciement standard.");
@@ -632,11 +673,12 @@ async function answer(it) {
     log("ferr", "", e.message);
     if (e.retry) pausedUntil = Date.now() + e.retry * 1000;
     if (e.fatal && running) stopBot("err");
-    if (!it.event) return;
-    reply = eventFallback(it.event); // un remerciement part toujours, même si l'IA ne répond pas
+    if (!it.event && !it.game) return;
+    reply = it.game ? gameFallback(it) : eventFallback(it.event); // un remerciement part toujours, même si l'IA ne répond pas
   }
   lastReply = Date.now();
   if (it.event) reply = finishThanks(it.event, reply || eventFallback(it.event));
+  if (it.game) reply = finishGame(reply || gameFallback(it));
   if (!reply) { log("sys", "", "L'IA n'a rien répondu, question ignorée."); return; }
   const botLabel = $("botName").value.trim() || (tw.me ? tw.me.name : "Bot");
   const isForum = it.event && it.event.type === "forum";
@@ -758,7 +800,7 @@ async function tryIt() {
   if (tw.me && !tw.stream) { try { if (!tw.chan) await resolveChannel(); await loadStream(); } catch (e) {} }
   log("trig", "viewer_test", q);
   $("tryBtn").disabled = true;
-  await answer({ name: "viewer_test", login: "viewer_test", text: q, live: false });
+  await answer({ name: "viewer_test", login: "viewer_test", text: q, game: gameOf(q), live: false });
   $("tryBtn").disabled = false; $("tryMsg").value = "";
 }
 $("tryBtn").addEventListener("click", tryIt);

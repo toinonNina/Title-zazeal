@@ -74,6 +74,14 @@ Sans clé, l'application marche quand même, avec des titres de secours plus sim
 
 ---
 
+### Mode univers
+
+Coche **Mode univers** et décris en quelques lignes l'univers de ton forum ou de ton RP : environ la moitié des titres proposés seront écrits comme s'ils venaient de cet univers.
+
+## Le générateur de fiche RP (`fiche.html`)
+
+Le futur joueur décrit son personnage en vrac (nom, faction, idées, avatar), et l'IA remplit la fiche vierge du forum (`fiche-modele.html`, modifiable sur la page) en gardant sa mise en forme. Le résultat est un brouillon à relire et personnaliser, prêt à coller dans un sujet de présentation. La page utilise la clé d'IA enregistrée dans **Réglages IA** (page Titres), dans le même navigateur.
+
 ## Le bot qui répond au chat (`bot.html`)
 
 Une deuxième page du site, `https://TONPSEUDO.github.io/NOM-DU-DEPOT/bot.html`, fait tourner un bot qui **répond à ton chat avec l'IA** et **remercie les raids, follows, subs et bits**. Il ne fait pas de modération : laisse Wizebot s'en occuper. Il fonctionne tant que la page est ouverte : lance-le au début du live, dans un onglet de ton navigateur.
@@ -129,6 +137,15 @@ Dans la section **Nouveautés d'un forum**, colle l'adresse du flux RSS de ton f
 Sous les cases, la page indique si le flux a bien été lu.
 
 **Si la page dit « Flux du forum illisible »**, c'est souvent que le forum empêche les autres sites de lire son flux. L'action GitHub `.github/workflows/forum-feed.yml` contourne ce blocage : toutes les 15 minutes, elle copie le flux dans `forum.json`, sur ton propre site, et le bot lit cette copie à la place. Pour l'utiliser, mets l'adresse de ton flux dans `FORUM_RSS` en haut du fichier, puis lance-la une première fois dans l'onglet **Actions** de ton dépôt (*Copie du flux du forum* > *Run workflow*). Les annonces arrivent alors avec 15 à 25 minutes de retard.
+
+### Jeux de rôle dans le chat : `!faction` et `!destin`
+
+Dans la section **Jeux de rôle dans le chat**, écris les factions de ton univers, une par ligne (`Nom : description`). Ensuite :
+
+- **`!faction`** : le bot révèle au viewer sa faction, dans sa personnalité. Un même viewer obtient toujours la même faction, ce qui permet de comparer dans le chat.
+- **`!destin`** : le bot invente pour le viewer un mini-personnage (nom, faction, pouvoir et son prix) et l'invite à lui donner vie sur le forum.
+
+Le lien du forum (déduit de l'adresse du flux RSS) est ajouté à la fin de la réponse. Les délais anti-spam s'appliquent aussi à ces commandes. Pour essayer sans le chat, tape `!faction` ou `!destin` dans « Tester ».
 
 ### Anti-spam
 
@@ -235,6 +252,9 @@ app.js       la logique du générateur : connexion Twitch, API Helix, appel à 
 bot.html     la page du bot qui répond au chat
 bot.js       la logique du bot : lecture du chat en direct (EventSub), réponses IA, envoi dans le chat
 bot.css      le style propre à la page du bot
+fiche.html   la page du générateur de fiche RP
+fiche.js     la logique du générateur de fiche
+fiche-modele.html   la fiche vierge du forum, que l'IA remplit
 config.js    ton Client ID Twitch, le fournisseur et les modèles par défaut
 forum.json   copie du flux du forum, créée par l'action forum-feed (facultatif)
 .github/workflows/forum-feed.yml   l'action qui crée forum.json toutes les 15 minutes

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur de fiche RP</title>
+<meta name="description" content="Un brouillon de fiche de personnage pour ton forum RPG, écrit avec l'IA et prêt à coller.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239146ff'/%3E%3Cpath d='M8 9h16v11h-9l-5 4v-4H8z' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="bot.css?v=10">
+</head>
+<body>
+<div class="wrap">
+  <nav class="top">
+    <span class="brand">Titreur</span>
+    <div class="top-r">
+      <a class="navl" href="./">Titres</a>
+      <a class="navl" href="bot.html">Bot du chat</a>
+      <a class="navl on" href="fiche.html" aria-current="page">Fiche RP</a>
+    </div>
+  </nav>
+
+  <header>
+    <h1>Ta fiche de personnage</h1>
+    <p>Réponds à quelques questions : l'IA écrit un brouillon de fiche au format de ton forum, prêt à coller. Relis-le et personnalise-le : c'est ton personnage, la fiche doit te ressembler.</p>
+  </header>
+
+  <div id="banner"></div>
+
+  <div class="grid">
+    <form class="card ctl" id="fForm" autocomplete="off">
+      <section>
+        <label class="l" for="fUniv">L'univers du forum</label>
+        <textarea id="fUniv" maxlength="1500" rows="4" placeholder="Paris Fracturé : en une nuit le monde s'est effacé, seul Paris reste. L'art y façonne le réel. Factions : Peintres, Écrivains, Healers, Dreamers, Discordants, Muets…"></textarea>
+      </section>
+      <section>
+        <span class="l">Ton personnage</span>
+        <label class="l small gap" for="fNom">Nom (ou laisse l'IA proposer)</label>
+        <input type="text" id="fNom" maxlength="80">
+        <label class="l small gap" for="fFaction">Faction</label>
+        <input type="text" id="fFaction" maxlength="60" placeholder="Ex : Healers">
+        <label class="l small gap" for="fIdee">Tes idées : caractère, pouvoir, passé, métier… (même en vrac)</label>
+        <textarea id="fIdee" maxlength="1200" rows="5" placeholder="Ex : ancienne danseuse de l'Opéra, guérit en dansant, très fière, a perdu sa sœur le jour de la Fracture…"></textarea>
+        <label class="l small gap" for="fAvatar">Avatar (personnage ou célébrité, facultatif)</label>
+        <input type="text" id="fAvatar" maxlength="80">
+      </section>
+      <details style="margin:16px 0">
+        <summary class="l" style="cursor:pointer">Modèle de fiche du forum (HTML)</summary>
+        <textarea id="fModele" rows="8" spellcheck="false"></textarea>
+        <p class="hint">Le code de la fiche vierge de ton forum. L'IA le remplit sans changer sa mise en forme.</p>
+      </details>
+      <button class="go" id="fGo" type="submit">Écrire ma fiche</button>
+      <p class="hint" id="fEngine"></p>
+    </form>
+
+    <div>
+      <div class="card">
+        <span class="l">Ta fiche (à copier dans ton sujet de présentation)</span>
+        <textarea id="fOut" rows="18" spellcheck="false" readonly placeholder="Ta fiche apparaîtra ici."></textarea>
+        <div class="run-acts">
+          <button class="sec" id="fCopy" type="button">Copier la fiche</button>
+          <button class="sec" id="fAgain" type="button">Une autre version</button>
+        </div>
+        <p class="hint">Relis tout, change ce qui ne te plaît pas, et remplis toi-même la partie « Derrière l'écran ». Le lien de ton avatar est à mettre à la place de LIEN_DE_TON_AVATAR.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>Application indépendante. Tes clés restent dans ton navigateur. <span id="ver"></span></footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="config.js?v=10"></script>
+<script src="fiche.js?v=10"></script>
+</body>
+</html>

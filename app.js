@@ -1,7 +1,7 @@
 /* Générateur de titres de stream — Twitch Helix + Claude, 100 % côté navigateur */
 (() => {
 "use strict";
-const APP_VERSION = "7";
+const APP_VERSION = "8";
 
 /* ======================== utilitaires ======================== */
 const CFG = window.APP_CONFIG || {};
@@ -241,15 +241,17 @@ for (let i = 0; i < 7; i++) { const s = document.createElement("i"); s.className
 function setApero() { document.body.classList.toggle("apero", $("apero").checked); $("lvlName").textContent = LEVELS[$("lvl").value]; store.set("tt-apero", [$("apero").checked, $("lvl").value]); ctxLine(); }
 const sa = store.get("tt-apero", [false, "2"]); $("apero").checked = !!sa[0]; $("lvl").value = sa[1];
 $("apero").addEventListener("change", setApero); $("lvl").addEventListener("input", setApero);
-["lang", "len", "emo", "ctx", "cmd", "setGame"].forEach(id => {
+["lang", "len", "emo", "ctx", "cmd", "setGame", "univ", "univTxt"].forEach(id => {
   const el = $(id), v = store.get("tt-" + id, null);
   if (v !== null) { if (el.type === "checkbox") el.checked = v; else el.value = v; }
   el.addEventListener("change", () => store.set("tt-" + id, el.type === "checkbox" ? el.checked : el.value));
 });
+$("univ").addEventListener("change", ctxLine); $("univTxt").addEventListener("input", ctxLine);
 function ctxLine() {
   const m = [...moods].map(k => MOODS.find(x => x[0] === k)[1]);
   const parts = [game ? game.name : "Aucun jeu", m.join(", ") || "humeur libre"];
   if ($("apero").checked) parts.push("apéro : " + LEVELS[$("lvl").value].toLowerCase());
+  if ($("univ").checked && $("univTxt").value.trim()) parts.push("mode univers");
   $("ctxLine").textContent = view === "new" ? parts.join(" · ") : "";
 }
 
@@ -377,6 +379,7 @@ function buildPrompt(twist) {
     `Jeu / catégorie : ${game.name}. Utilise le vocabulaire, les mécaniques, les mèmes et les références propres à ce jeu.`,
     `Humeur du streamer : ${m}.`,
     ap,
+    $("univ").checked && $("univTxt").value.trim() ? "MODE UNIVERS : écris environ la moitié des titres comme s'ils venaient de cet univers de fiction (vocabulaire, lieux, factions, ton dramatique ou mystérieux), en gardant le lien avec le live : " + $("univTxt").value.trim().slice(0, 500) : "",
     $("ctx").value.trim() ? "Contexte donné par le streamer : " + $("ctx").value.trim().slice(0, 400) : "",
     $("cmd").value.trim() ? "Place naturellement ces commandes ou tags dans environ la moitié des titres : " + $("cmd").value.trim().slice(0, 80) : "",
     $("emo").checked ? "Ajoute 1 à 2 emojis pertinents par titre." : "N'utilise aucun emoji.",

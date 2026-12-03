@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
-<link rel="stylesheet" href="bot.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="bot.css?v=10">
 </head>
 <body>
 <div class="wrap">
@@ -19,6 +19,7 @@
     <div class="top-r">
       <a class="navl" href="./">Titres</a>
       <a class="navl on" href="bot.html" aria-current="page">Bot du chat</a>
+      <a class="navl" href="fiche.html">Fiche RP</a>
       <button class="sec" id="openSettings" type="button" aria-haspopup="dialog">Réglages IA</button>
       <div id="account"></div>
     </div>
@@ -104,6 +105,15 @@
       </section>
 
       <section>
+        <span class="l">Jeux de rôle dans le chat</span>
+        <label class="chk"><input type="checkbox" id="gameFaction" checked> <b>!faction</b> : le bot révèle au viewer sa faction (toujours la même pour un même viewer)</label>
+        <label class="chk"><input type="checkbox" id="gameDestin" checked> <b>!destin</b> : le bot invente pour le viewer un mini-personnage de ton univers</label>
+        <label class="l small gap" for="rpFactions">Factions de ton univers (une par ligne : Nom : description)</label>
+        <textarea id="rpFactions" maxlength="1500" rows="5" placeholder="Peintres : ce qu'ils peignent prend corps&#10;Écrivains : ce qu'ils écrivent devient vrai"></textarea>
+        <p class="hint">Le lien du forum (d'après l'adresse du flux ci-dessus) est ajouté à la fin de chaque réponse. Les délais anti-spam s'appliquent aussi à ces commandes.</p>
+      </section>
+
+      <section>
         <span class="l">Limites anti-spam</span>
         <div class="row3">
           <div><label class="l small" for="cdUser">Délai par viewer (s)</label><input type="number" id="cdUser" min="0" max="600" value="30"></div>
@@ -181,7 +191,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js?v=8"></script>
-<script src="bot.js?v=8"></script>
+<script src="config.js?v=10"></script>
+<script src="bot.js?v=10"></script>
 </body>
 </html>
