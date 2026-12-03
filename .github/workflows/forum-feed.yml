@@ -1,0 +1,42 @@
+# Copie le flux RSS du forum dans forum.json, toutes les 15 minutes.
+# Utile seulement si le forum empêche le bot de lire son flux directement
+# (le bot essaie d'abord le flux, puis forum.json).
+# Pour l'activer : remplace l'adresse FORUM_RSS ci-dessous par celle de ton forum.
+name: Copie du flux du forum
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    env:
+      FORUM_RSS: "https://clair-obscur-lumiere.forumactif.com/rss"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire le flux et écrire forum.json
+        run: |
+          curl -fsSL --max-time 30 -A "Mozilla/5.0 (flux-du-forum)" "$FORUM_RSS" -o flux.xml
+          python3 - <<'PY'
+          import json, xml.etree.ElementTree as ET
+          root = ET.parse("flux.xml").getroot()
+          items = []
+          for it in root.iter("item"):
+              get = lambda t: (it.findtext(t) or "").strip()
+              if get("title") and get("link"):
+                  items.append({"title": get("title"), "link": get("link"), "date": get("pubDate")})
+          with open("forum.json", "w", encoding="utf-8") as f:
+              json.dump({"items": items[:20]}, f, ensure_ascii=False, indent=1)
+          PY
+          rm flux.xml
+      - name: Enregistrer si le flux a changé
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add forum.json
+          git diff --cached --quiet || (git commit -m "Mise à jour de forum.json" && git push)

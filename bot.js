@@ -1,7 +1,7 @@
 /* Bot de chat IA pour Twitch — EventSub WebSocket + Helix + Groq/Claude, 100 % navigateur */
 (() => {
 "use strict";
-const APP_VERSION = "8";
+const APP_VERSION = "9";
 
 /* ======================== utilitaires ======================== */
 const CFG = window.APP_CONFIG || {};
@@ -49,7 +49,7 @@ const PERSOS = [
   ["hype", "Chauffeur de salle", "Tu es un chauffeur de salle enthousiaste : tu mets l'ambiance, tu encourages le streamer et le chat, énergie positive."],
   ["custom", "Personnalisée", ""]
 ];
-const FIELDS = ["channel", "trigMention", "trigReply", "trigCmd", "cmd", "names", "access", "botName", "persoCustom", "len", "info", "cdUser", "cdGlobal", "perMin", "ignore", "testMode", "thxRaid", "raidLink", "thxFollow", "followCd", "thxSub", "thxGift", "thxBits", "bitsMin"];
+const FIELDS = ["channel", "trigMention", "trigReply", "trigCmd", "cmd", "names", "access", "botName", "persoCustom", "len", "info", "cdUser", "cdGlobal", "perMin", "ignore", "testMode", "thxRaid", "raidLink", "thxFollow", "followCd", "thxSub", "thxGift", "thxBits", "bitsMin", "forumRss", "forumKnow", "forumAnnounce", "forumCd"];
 const saved = store.get("tb-settings", {});
 FIELDS.forEach(id => {
   const el = $(id);
@@ -486,6 +486,7 @@ function eventDesc(e) {
     case "resub": return `${who} se réabonne${e.months ? `, ${e.months} mois de soutien au total` : ""}${e.message ? ` ; son message : « ${e.message.slice(0, 200)} »` : ""}. Remercie-le de sa fidélité.`;
     case "gift": return `${who} vient d'offrir ${plural(e.total, "abonnement")}${tierTxt(e.tier)} à la communauté${e.cumulative ? ` (${e.cumulative} offerts au total sur la chaîne)` : ""}. Remercie-le de sa générosité.`;
     case "bits": return `${who} vient d'envoyer ${e.bits} bits${e.message ? ` avec ce message : « ${e.message.slice(0, 200)} »` : ""}. Remercie-le.`;
+    case "forum": return `Un nouveau sujet vient d'être publié sur le forum : « ${e.title} ». Annonce-le au chat et donne envie d'aller le lire, sans mettre de lien (il est ajouté automatiquement).`;
   }
   return "";
 }
@@ -498,6 +499,7 @@ function eventFallback(e) {
     case "resub": return `Merci ${at} pour ${e.months ? e.months + " mois de" : "ton"} soutien 💜`;
     case "gift": return `Merci ${at || "à notre généreux anonyme"} pour ${plural(e.total, "sub")} offert${e.total > 1 ? "s" : ""} 🎁`;
     case "bits": return `Merci ${at || "à notre mystérieux donateur"} pour les ${e.bits} bits 💜`;
+    case "forum": return `📜 Nouveau sur le forum : « ${e.title} »`;
   }
   return "Merci 💜";
 }
@@ -507,6 +509,7 @@ function finishThanks(e, text) {
   const missing = names.filter(n => !s.toLowerCase().includes("@" + n.toLowerCase()));
   if (missing.length === names.length && names.length) s = missing.map(n => "@" + n).join(" ") + " " + s;
   if (e.type === "raid" && e.login && $("raidLink").checked && !/twitch\.tv\//i.test(s)) s += ` → twitch.tv/${e.login}`;
+  if (e.type === "forum" && e.link && !s.includes(e.link)) s = s.slice(0, 495 - e.link.length).trim() + " → " + e.link;
   return s.slice(0, 500);
 }
 
@@ -580,6 +583,7 @@ function buildSystem() {
     persona,
     tw.stream ? `Live en cours : titre « ${tw.stream.title || "?"} », catégorie ${tw.stream.game || "inconnue"}.` : "",
     $("info").value.trim() ? "Infos données par le streamer (ta seule source pour les questions sur le stream) :\n" + $("info").value.trim().slice(0, 1500) : "Le streamer n'a donné aucune info particulière sur sa chaîne.",
+    $("forumKnow").checked && forum.items.length ? "Derniers sujets publiés sur le forum (du plus récent au plus ancien) :\n" + forum.items.slice(0, 6).map(i => `- « ${i.title} »${i.date ? " (" + i.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + ")" : ""}`).join("\n") : "",
     "Règles :",
     "- Réponds dans la langue du viewer, en le tutoyant, comme un habitué du chat Twitch.",
     `- Réponse courte : une ou deux phrases, ${maxC} caractères maximum. Pas de listes, pas de markdown, pas de guillemets autour.`,
@@ -635,8 +639,9 @@ async function answer(it) {
   if (it.event) reply = finishThanks(it.event, reply || eventFallback(it.event));
   if (!reply) { log("sys", "", "L'IA n'a rien répondu, question ignorée."); return; }
   const botLabel = $("botName").value.trim() || (tw.me ? tw.me.name : "Bot");
-  const tag = it.event ? "remerciement" : "→ " + it.name;
-  if (!it.live) { log("bot", botLabel, reply, it.event ? "essai de remerciement" : "essai"); return; }
+  const isForum = it.event && it.event.type === "forum";
+  const tag = isForum ? "annonce du forum" : it.event ? "remerciement" : "→ " + it.name;
+  if (!it.live) { log("bot", botLabel, reply, isForum ? "essai d'annonce" : it.event ? "essai de remerciement" : "essai"); return; }
   if ($("testMode").checked) { log("bot", botLabel, reply, "mode test, non envoyé"); recent.push({ user: botLabel, text: reply, bot: true }); return; }
   try {
     const body = { broadcaster_id: tw.chan.id, sender_id: tw.me.id, message: reply };
@@ -650,6 +655,56 @@ async function answer(it) {
     log("ferr", "", e.status === 429 ? "Twitch limite l'envoi de messages : fais du bot un modérateur de la chaîne." : e.status === 403 ? "Le bot n'a pas le droit d'écrire dans ce chat (banni, mode abonnés ou followers ?)." : "Envoi impossible : " + e.message);
   }
 }
+
+/* ======================== nouveautés du forum (flux RSS) ======================== */
+const forum = { items: [], seen: null, timer: null, lastAnnounce: 0, src: "" };
+function parseFeed(text) {
+  const t = String(text).trim();
+  if (t.startsWith("{") || t.startsWith("[")) { // forum.json, copié par l'action GitHub
+    const d = JSON.parse(t), list = Array.isArray(d) ? d : (d.items || []);
+    return list.map(i => ({ title: String(i.title || "").trim(), link: safeUrl(i.link), date: i.date ? new Date(i.date) : null }));
+  }
+  const doc = new DOMParser().parseFromString(t, "text/xml");
+  return [...doc.querySelectorAll("item, entry")].map(n => {
+    const q = sel => { const x = n.querySelector(sel); return x ? x.textContent.trim() : ""; };
+    const linkEl = n.querySelector("link");
+    const d = q("pubDate") || q("published") || q("updated");
+    return { title: q("title"), link: safeUrl(q("link") || (linkEl && linkEl.getAttribute("href")) || ""), date: d ? new Date(d) : null };
+  });
+}
+async function forumFetch() {
+  const url = $("forumRss").value.trim();
+  if (!url) return null;
+  // 1. le flux lui-même ; 2. si le forum bloque la lecture depuis une autre adresse, la copie forum.json de ce site
+  for (const src of [url, "forum.json"]) {
+    try {
+      const r = await fetch(src + (src.includes("?") ? "&" : "?") + "_=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) continue;
+      const items = parseFeed(await r.text()).filter(i => i.title && i.link);
+      if (items.length) { forum.src = src === url ? "flux direct" : "copie forum.json"; return items; }
+    } catch (e) {}
+  }
+  throw new Error("Flux du forum illisible : vérifie l'adresse, ou active la copie automatique (voir le README).");
+}
+async function forumPoll() {
+  if (!$("forumRss").value.trim()) { $("forumStatus").textContent = ""; return; }
+  let items;
+  try { items = await forumFetch(); } catch (e) { $("forumStatus").textContent = e.message; if (running) log("ferr", "", e.message); return; }
+  if (!items) return;
+  forum.items = items.sort((a, b) => (b.date || 0) - (a.date || 0));
+  $("forumStatus").textContent = `Flux lu (${forum.src}) : ${plural(items.length, "sujet")}, le plus récent « ${forum.items[0].title} ».`;
+  if (!running) return;
+  if (!forum.seen) { forum.seen = new Set(items.map(i => i.link)); return; } // au lancement : rien d'ancien n'est annoncé
+  const fresh = items.filter(i => !forum.seen.has(i.link)).reverse();
+  fresh.forEach(i => forum.seen.add(i.link));
+  if (!fresh.length || !$("forumAnnounce").checked) return;
+  if (Date.now() - forum.lastAnnounce < num("forumCd", 10, 1, 240) * 60000) { log("sys", "", `Nouveau sujet sur le forum (« ${fresh[fresh.length - 1].title} »), pas d'annonce : délai entre deux annonces.`); return; }
+  const it = fresh[fresh.length - 1]; // le plus récent seulement, pour ne pas inonder le chat
+  forum.lastAnnounce = Date.now();
+  log("evt", "", `Nouveau sujet sur le forum : ${it.title}`);
+  enqueue({ event: { type: "forum", title: it.title, link: it.link }, name: "forum", live: true }, true);
+}
+$("forumRss").addEventListener("change", forumPoll);
 
 /* ======================== démarrage / arrêt ======================== */
 function setStatus(s, label) { const p = $("status"); p.dataset.s = s; p.textContent = label; }
@@ -680,12 +735,13 @@ async function startBot() {
     if (bcSubs().length) conns.push(makeConn("de ta chaîne", tw.btoken, bcSubs, false));
     conns.forEach(c => c.start());
     streamTimer = setInterval(loadStream, 5 * 60 * 1000);
+    forum.seen = null; forumPoll(); forum.timer = setInterval(forumPoll, 5 * 60 * 1000);
   } catch (e) {
     if (e.message !== "401") { log("ferr", "", e.message); setStatus("err", "Erreur"); }
   } finally { b.disabled = false; }
 }
 function stopBot(state) {
-  running = false; clearInterval(streamTimer);
+  running = false; clearInterval(streamTimer); clearInterval(forum.timer);
   queue = []; followBuf = []; clearTimeout(followTimer); followTimer = null;
   conns.splice(0).forEach(c => c.stop());
   if (state === "err") setStatus("err", "Arrêté sur erreur"); else { setStatus("off", "Arrêté"); log("sys", "", "Bot arrêté."); }
@@ -713,7 +769,8 @@ const SIMS = {
   sub: () => ({ type: "sub", name: "FidèleViewer", tier: "1000" }),
   resub: () => ({ type: "resub", name: "VieuxDeLaVieille", months: 14, message: "toujours là pour les apéros du vendredi !" }),
   gift: () => ({ type: "gift", name: "Généreux42", total: 5, tier: "1000" }),
-  bits: () => ({ type: "bits", name: "PluieDeBits", bits: 500, message: "pour le boss !" })
+  bits: () => ({ type: "bits", name: "PluieDeBits", bits: 500, message: "pour le boss !" }),
+  forum: () => forum.items[0] ? { type: "forum", title: forum.items[0].title, link: forum.items[0].link } : { type: "forum", title: "Bienvenue aux nouveaux joueurs !", link: "https://exemple.forumactif.com/t1-bienvenue" }
 };
 $("sims").addEventListener("click", async e => {
   const b = e.target.closest("[data-sim]"); if (!b) return;
@@ -739,7 +796,7 @@ async function init() {
     $("redir").textContent = REDIRECT;
     $("copyRedir").addEventListener("click", async () => { try { await navigator.clipboard.writeText(REDIRECT); toast("Adresse copiée"); } catch (e) { toast(REDIRECT); } });
   }
-  renderAccount(); renderBc(); updateStatus();
+  renderAccount(); renderBc(); updateStatus(); forumPoll();
   if (TWITCH_READY && tw.btoken) await validateBc();
   if (TWITCH_READY && tw.token && await validate()) {
     await loadMe();

@@ -118,6 +118,18 @@ Le bot remercie avec un message écrit par l'IA, dans sa personnalité et adapt�
 
 **Pour régler sans attendre un vrai raid :** les boutons **Simuler un événement** (Raid, Follow, Sub, Re-sub, Subs offerts, Bits) montrent dans le fil ce que le bot écrirait, sans rien envoyer.
 
+### Nouveautés d'un forum
+
+Dans la section **Nouveautés d'un forum**, colle l'adresse du flux RSS de ton forum (sur Forumactif : `https://tonforum.forumactif.com/rss`). Ensuite :
+
+- **Le bot connaît les derniers sujets** : il peut répondre « quoi de neuf sur le forum ? » avec les 6 sujets les plus récents.
+- **Annoncer les nouveaux sujets** : pendant le live, le flux est relu toutes les 5 minutes. Un sujet publié après le lancement du bot est annoncé dans le chat, avec un message écrit par l'IA et le lien du sujet ajouté à la fin. Au plus une annonce toutes les 10 minutes (réglable) : si plusieurs sujets arrivent ensemble, seul le plus récent est annoncé.
+- Le bouton **Sujet du forum** de *Simuler un événement* montre l'annonce que le bot écrirait.
+
+Sous les cases, la page indique si le flux a bien été lu.
+
+**Si la page dit « Flux du forum illisible »**, c'est souvent que le forum empêche les autres sites de lire son flux. L'action GitHub `.github/workflows/forum-feed.yml` contourne ce blocage : toutes les 15 minutes, elle copie le flux dans `forum.json`, sur ton propre site, et le bot lit cette copie à la place. Pour l'utiliser, mets l'adresse de ton flux dans `FORUM_RSS` en haut du fichier, puis lance-la une première fois dans l'onglet **Actions** de ton dépôt (*Copie du flux du forum* > *Run workflow*). Les annonces arrivent alors avec 15 à 25 minutes de retard.
+
 ### Anti-spam
 
 - **Délai par viewer** (30 s par défaut) : un même viewer ne peut pas le solliciter en boucle.
@@ -224,6 +236,8 @@ bot.html     la page du bot qui répond au chat
 bot.js       la logique du bot : lecture du chat en direct (EventSub), réponses IA, envoi dans le chat
 bot.css      le style propre à la page du bot
 config.js    ton Client ID Twitch, le fournisseur et les modèles par défaut
+forum.json   copie du flux du forum, créée par l'action forum-feed (facultatif)
+.github/workflows/forum-feed.yml   l'action qui crée forum.json toutes les 15 minutes
 .nojekyll    indique à GitHub Pages de servir les fichiers tels quels
 ```
 

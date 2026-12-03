@@ -94,6 +94,16 @@
       </section>
 
       <section>
+        <span class="l">Nouveautés d'un forum</span>
+        <label class="l small" for="forumRss">Adresse du flux RSS du forum</label>
+        <input type="text" id="forumRss" spellcheck="false" placeholder="https://monforum.forumactif.com/rss">
+        <label class="chk"><input type="checkbox" id="forumKnow" checked> Le bot connaît les derniers sujets (il peut en parler au chat)</label>
+        <label class="chk"><input type="checkbox" id="forumAnnounce" checked> Annoncer les nouveaux sujets dans le chat</label>
+        <div class="inline sub"><label for="forumCd">Au plus une annonce toutes les</label><input type="number" id="forumCd" min="1" max="240" value="10"><span>min</span></div>
+        <p class="hint">Le flux est relu toutes les 5 minutes pendant le live. Seuls les sujets publiés après le lancement du bot sont annoncés. <span id="forumStatus"></span></p>
+      </section>
+
+      <section>
         <span class="l">Limites anti-spam</span>
         <div class="row3">
           <div><label class="l small" for="cdUser">Délai par viewer (s)</label><input type="number" id="cdUser" min="0" max="600" value="30"></div>
@@ -133,6 +143,7 @@
           <button type="button" class="chip" data-sim="resub">Re-sub</button>
           <button type="button" class="chip" data-sim="gift">Subs offerts</button>
           <button type="button" class="chip" data-sim="bits">Bits</button>
+          <button type="button" class="chip" data-sim="forum">Sujet du forum</button>
         </div>
       </div>
       <div class="feed-head">
